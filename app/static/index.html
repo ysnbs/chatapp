@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Chat</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+  :root{--ink:#20201e;--paper:#f5f0e8;--orange:#ed633d;--blue:#9bd4d1;--line:#20201e}
+  *{box-sizing:border-box}
+  body{font-family:'Space Grotesk',sans-serif;color:var(--ink);background:var(--paper);max-width:1180px;min-height:100vh;margin:0 auto;padding:34px 28px}
+  body:before{content:'';position:fixed;z-index:-1;inset:0;background:radial-gradient(circle at 93% 8%,#f4b8a1 0 9%,transparent 9.2%),linear-gradient(120deg,transparent 0 74%,rgba(155,212,209,.45) 74% 100%);pointer-events:none}
+  .hide{display:none!important}
+  h2{font-size:clamp(2.5rem,7vw,6.5rem);line-height:.88;letter-spacing:-.08em;max-width:700px;margin:0 0 34px;text-transform:uppercase}
+  h2:after{content:'✳';display:inline-block;color:var(--orange);font-size:.35em;margin-left:14px;vertical-align:top;animation:spin 10s linear infinite}
+  #auth{display:flex;flex-wrap:wrap;align-items:center;gap:10px;max-width:660px;padding:22px 0;border-top:2px solid var(--line);border-bottom:2px solid var(--line)}
+  input{font:inherit;color:var(--ink);background:rgba(255,255,255,.28);border:1px solid var(--line);border-radius:0;padding:12px 14px;outline:none}
+  input:focus{box-shadow:4px 4px 0 var(--orange);background:#fffaf3}
+  button{font:inherit;font-weight:600;color:var(--ink);background:var(--orange);border:1px solid var(--line);border-radius:0;padding:12px 15px;cursor:pointer;box-shadow:3px 3px 0 var(--line);transition:transform .15s,box-shadow .15s}
+  button:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
+  #chat{display:grid;grid-template-columns:265px minmax(0,1fr);gap:28px;align-items:start;animation:rise .5s ease both}
+  #chat>div:first-child{border-right:2px solid var(--line);padding-right:22px;min-height:470px}
+  #who{display:block;font-family:'DM Mono',monospace;font-size:.76rem;text-transform:uppercase;border-bottom:1px solid var(--line);padding:0 0 14px;margin-bottom:12px}
+  #search{width:100%;margin-bottom:10px}
+  #users .contact{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:8px;padding:11px 8px;border-bottom:1px solid rgba(32,32,30,.25);cursor:pointer;transition:padding .2s,background .2s}
+  #users .contact:before{content:'○';font-size:1.35rem;color:var(--orange)}
+  #users .contact:hover{background:var(--blue);padding-left:14px}
+  .contact-main{min-width:0}
+  .contact-name{display:block;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .contact-preview{display:block;font-family:'DM Mono',monospace;font-size:.62rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.7;margin-top:3px}
+  .unread{background:var(--orange);border:1px solid var(--line);border-radius:50%;min-width:22px;height:22px;padding:2px 5px;text-align:center;font-family:'DM Mono',monospace;font-size:.68rem;font-weight:500}
+  .empty-list{font-family:'DM Mono',monospace;font-size:.7rem;line-height:1.5;padding:14px 8px;opacity:.7}
+  #chat>div:first-child button{background:transparent;box-shadow:none;border:0;border-bottom:2px solid var(--orange);padding:10px 0;margin-top:18px}
+  #box{min-width:0;padding-top:4px}
+  #title{font-size:clamp(1.6rem,3vw,2.6rem);font-weight:500;letter-spacing:-.06em;margin:0 0 18px;min-height:44px}
+  #messages{height:390px;overflow:auto;border:2px solid var(--line);padding:20px;background:rgba(255,255,255,.2);scroll-behavior:smooth}
+  .m{margin:8px 0;padding:12px 15px;border:1px solid var(--line);border-radius:18px 18px 18px 3px;max-width:72%;background:#fffaf3;width:fit-content;box-shadow:3px 3px 0 rgba(32,32,30,.12);animation:pop .22s ease both}
+  .m.me{margin-left:auto;border-radius:18px 18px 3px 18px;background:var(--blue)}
+  .m small{display:block;font-family:'DM Mono',monospace;font-size:.62rem;color:#565550;margin-top:7px}
+  #send{display:flex;gap:10px;margin-top:14px}
+  #send input{flex:1;min-width:0}
+  #send button{min-width:105px}
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  @keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (max-width:700px){body{padding:22px 16px}#chat{grid-template-columns:1fr;gap:18px}#chat>div:first-child{border-right:0;border-bottom:2px solid var(--line);min-height:auto;padding:0 0 16px}#users{display:flex;gap:8px;overflow:auto}#users .contact{min-width:190px;border:1px solid var(--line);background:#fffaf3;padding:9px 12px}#users .contact:hover{padding-left:12px}#messages{height:48vh}.m{max-width:88%}#auth input{width:calc(50% - 5px)}}
+</style>
+</head>
+<body>
+<h2>Small talk<br>big feelings</h2>
+
+<div id="auth">
+  <input id="u" placeholder="username">
+  <input id="p" type="password" placeholder="password">
+  <button onclick="auth('register')">Register + login</button>
+  <button onclick="auth('login')">Login</button>
+</div>
+
+<div id="chat" class="hide">
+  <div>
+    <b id="who"></b>
+    <input id="search" placeholder="Rechercher un utilisateur..." oninput="renderUsers()">
+    <div id="users"></div>
+    <button onclick="loadUsers()">Rafraîchir</button>
+  </div>
+  <div id="box">
+    <h4 id="title">Choisis un utilisateur</h4>
+    <div id="messages"></div>
+    <div id="send">
+      <input id="text" placeholder="message..." onkeydown="if(event.key==='Enter')sendMsg()">
+      <button onclick="sendMsg()">Envoyer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let users = [], conversations = [];
+let token = null, me = null, convId = null, ws = null;
+let titleAlertTimer = null;
+const defaultTitle = document.title;
+const $ = id => document.getElementById(id);
+
+async function api(path, method = 'GET', body) {
+  const r = await fetch(path, {
+    method,
+    headers: {'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(JSON.stringify(data.detail || data));
+  return data;
+}
+
+async function auth(kind) {
+  const creds = {username: $('u').value, password: $('p').value};
+  try {
+    if (kind === 'register') await api('/auth/register', 'POST', creds);
+    const d = await api('/auth/login', 'POST', creds);
+    token = d.access_token; me = d.user_id;
+    $('auth').classList.add('hide'); $('chat').classList.remove('hide');
+    $('who').textContent = creds.username + ' (id ' + me + ')';
+    loadUsers(); connect();
+  } catch (e) { alert(e.message); }
+}
+
+async function loadUsers() {
+  const [allUsers, summaries] = await Promise.all([api('/users'), api('/conversations')]);
+  users = allUsers;
+  conversations = summaries;
+  renderUsers();
+}
+
+async function refreshConversations() {
+  conversations = await api('/conversations');
+  renderUsers();
+}
+
+function renderUsers() {
+  $('users').innerHTML = '';
+  const query = $('search').value.trim().toLowerCase();
+  const summariesByUser = new Map(conversations.map(c => [c.user.id, c]));
+  const visibleUsers = (query
+    ? users.filter(u => u.id !== me && u.username.toLowerCase().includes(query))
+    : conversations.map(c => c.user)
+  );
+
+  if (!visibleUsers.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-list';
+    empty.textContent = query ? 'Aucun utilisateur trouvé.' : 'Aucune conversation pour le moment.';
+    $('users').appendChild(empty);
+    return;
+  }
+
+  visibleUsers.forEach(u => {
+    const summary = summariesByUser.get(u.id);
+    const d = document.createElement('div');
+    d.className = 'contact';
+    const main = document.createElement('span');
+    main.className = 'contact-main';
+    const name = document.createElement('span');
+    name.className = 'contact-name';
+    name.textContent = u.username;
+    const preview = document.createElement('span');
+    preview.className = 'contact-preview';
+    preview.textContent = summary?.last_message?.content || (summary ? 'Conversation vide' : 'Démarrer une conversation');
+    main.append(name, preview);
+    d.appendChild(main);
+    if (summary?.unread_count) {
+      const unread = document.createElement('span');
+      unread.className = 'unread';
+      unread.textContent = summary.unread_count > 99 ? '99+' : summary.unread_count;
+      d.appendChild(unread);
+    }
+    d.onclick = () => openConv(u);
+    $('users').appendChild(d);
+  });
+}
+
+async function openConv(u) {
+  stopTitleAlert();
+  const c = await api('/conversations', 'POST', {user_id: u.id});
+  convId = c.id_conv;
+  await refreshConversations();
+  $('title').textContent = 'Conversation avec ' + u.username;
+  $('messages').innerHTML = '';
+  (await api('/conversations/' + convId + '/messages')).forEach(render);
+  markSeen();
+}
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  ws = new WebSocket(proto + location.host + '/ws?token=' + token);
+  ws.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.type === 'message') {
+      if (d.conv_id === convId) { render(d); markSeen();}
+      else {
+        startTitleAlert(nom(d.sender_id));
+        refreshConversations();
+      }
+    } else if (d.type === 'ack') {
+      render(d.message);
+      refreshConversations();
+    } else if (d.type === 'status') {
+      d.message_ids.forEach(id => setStatus(id, d.status));
+    } else if (d.type === 'error') {
+      alert(d.detail);
+    }
+  };
+  // reconnexion auto : le serveur renverra les messages reçus entre-temps
+  ws.onclose = () => { if (token) setTimeout(connect, 2000); };
+}
+
+function startTitleAlert(sender) {
+  stopTitleAlert();
+  const titles = ['✦ Nouveau message', '↗ De ' + sender, defaultTitle];
+  let index = 0;
+  document.title = titles[index];
+  titleAlertTimer = setInterval(() => {
+    index = (index + 1) % titles.length;
+    document.title = titles[index];
+  }, 900);
+}
+
+function stopTitleAlert() {
+  if (titleAlertTimer) {
+    clearInterval(titleAlertTimer);
+    titleAlertTimer = null;
+  }
+  document.title = defaultTitle;
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) stopTitleAlert();
+});
+
+function markSeen() {
+  if (convId && ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({type: 'seen', conv_id: convId}));
+    const summary = conversations.find(c => c.id_conv === convId);
+    if (summary) summary.unread_count = 0;
+    renderUsers();
+  }
+}
+
+function sendMsg() {
+  const t = $('text').value.trim();
+  if (!t || !convId) return;
+  ws.send(JSON.stringify({type: 'message', conv_id: convId, content: t}));
+  $('text').value = '';
+}
+
+function render(m) {
+  let el = $('m' + m.id);              // dédoublonnage par id
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'm' + m.id;
+    el.className = 'm' + (m.sender_id === me ? ' me' : '');
+    el.innerHTML = '<span></span><small></small>';
+    $('messages').appendChild(el);
+    $('messages').scrollTop = $('messages').scrollHeight;
+  }
+  el.firstChild.textContent = m.content;
+  el.dataset.t = new Date(m.time).toLocaleString();
+  setStatus(m.id, m.status);
+}
+
+function setStatus(id, status) {
+  const el = $('m' + id);
+  if (!el) return;
+  el.lastChild.textContent = el.dataset.t + (el.classList.contains('me') ? ' · ' + status : '');
+}
+function nom(userId) {
+  const user = users.find(u => u.id === userId);
+  return user ? user.username : 'Utilisateur inconnu';
+}
+</script>
+</body>
+</html>
