@@ -1,14 +1,15 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from api.app.routers import auth, conversations, users
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.database import Base, engine
-from app.redis_client import redis
-from app.routers import auth, conversations, users, ws
-from app import models  # noqa: F401  (enregistre les tables)
+from api.app.database import Base, engine
+from api.app.redis_client import redis
+from api.app.routers import ws
+from api.app import models  # noqa: F401  (enregistre les tables)
 
 
 @asynccontextmanager

@@ -4,10 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
-from app.models import Conversation, Message, MessageStatus, User
-from app.schemas import ConversationCreate, ConversationOut, ConversationSummaryOut, MessageOut
-from app.security import get_current_user
+from api.app.database import get_db
+from api.app.models import Conversation, Message, MessageStatus, User
+from api.app.schemas import ConversationCreate, ConversationOut, ConversationSummaryOut, MessageOut
+from api.app.security import get_current_user
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 

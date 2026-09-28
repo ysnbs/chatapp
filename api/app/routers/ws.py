@@ -31,10 +31,10 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from redis.asyncio.client import PubSub
 from sqlalchemy import or_, select, update
 
-from app.database import SessionLocal
-from app.models import Conversation, Message, MessageStatus
-from app.redis_client import redis
-from app.security import decode_token
+from api.app.database import SessionLocal
+from api.app.models import Conversation, Message, MessageStatus
+from api.app.redis_client import redis
+from api.app.security import decode_token
 
 router = APIRouter()
 

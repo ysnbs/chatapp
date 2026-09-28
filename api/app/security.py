@@ -6,9 +6,9 @@ from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
-from app.database import get_db
-from app.models import User
+from api.app.config import settings
+from api.app.database import get_db
+from api.app.models import User
 
 bearer = HTTPBearer()
 

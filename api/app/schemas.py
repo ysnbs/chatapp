@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models import MessageStatus
+from api.app.models import MessageStatus
 
 
 class UserCreate(BaseModel):
