@@ -2,10 +2,10 @@ import enum
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, Text
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from api.app.database import Base
+from app.database import Base
 
 
 class MessageStatus(str, enum.Enum):
@@ -28,6 +28,15 @@ class Conversation(Base):
     id_conv: Mapped[int] = mapped_column(primary_key=True)
     id_sender: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     id_receiver: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+
+
+# Une seule conversation par paire d'utilisateurs, quel que soit le sens (A,B) ou (B,A).
+conversation_pair_index = Index(
+    "uq_conversation_pair",
+    func.least(Conversation.id_sender, Conversation.id_receiver),
+    func.greatest(Conversation.id_sender, Conversation.id_receiver),
+    unique=True,
+)
 
 
 class Message(Base):

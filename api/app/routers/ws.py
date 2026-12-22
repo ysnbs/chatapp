@@ -31,12 +31,19 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from redis.asyncio.client import PubSub
 from sqlalchemy import or_, select, update
 
-from api.app.database import SessionLocal
-from api.app.models import Conversation, Message, MessageStatus
-from api.app.redis_client import redis
-from api.app.security import decode_token
+from app.database import SessionLocal
+from app.models import Conversation, Message, MessageStatus
+from app.redis_client import redis
+from app.security import decode_token
 
 router = APIRouter()
+
+MAX_CONTENT_LENGTH = 5000
+
+
+def is_id(value) -> bool:
+    # bool est une sous-classe de int en Python : True ne doit pas valoir conv_id=1
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
 def channel(user_id: int) -> str:
@@ -88,9 +95,10 @@ async def deliver_pending(user_id: int, ws: WebSocket) -> None:
         for m in pending:
             await ws.send_text(json.dumps(serialize(m)))
 
+        # condition status == send : ne jamais faire reculer un message déjà "seen"
         await db.execute(
             update(Message)
-            .where(Message.id.in_([m.id for m in pending]))
+            .where(Message.id.in_([m.id for m in pending]), Message.status == MessageStatus.send)
             .values(status=MessageStatus.delivered)
         )
         await db.commit()
@@ -108,9 +116,15 @@ async def deliver_pending(user_id: int, ws: WebSocket) -> None:
 
 async def handle_message(user_id: int, data: dict, ws: WebSocket) -> None:
     conv_id = data.get("conv_id")
-    content = (data.get("content") or "").strip()
-    if not isinstance(conv_id, int) or not content:
+    content = data.get("content")
+    content = content.strip() if isinstance(content, str) else ""
+    if not is_id(conv_id) or not content:
         await ws.send_json({"type": "error", "detail": "conv_id and content are required"})
+        return
+    if len(content) > MAX_CONTENT_LENGTH:
+        await ws.send_json(
+            {"type": "error", "detail": f"content longer than {MAX_CONTENT_LENGTH} characters"}
+        )
         return
 
     async with SessionLocal() as db:
@@ -129,15 +143,22 @@ async def handle_message(user_id: int, data: dict, ws: WebSocket) -> None:
         # 2) push temps réel via Redis ; 0 abonné => destinataire hors ligne
         listeners = await publish(receiver_id, serialize(msg))
         if listeners > 0:
-            msg.status = MessageStatus.delivered
+            # UPDATE conditionnel : si le destinataire a déjà envoyé "seen" entre le
+            # publish et ici, on ne doit pas écraser "seen" par "delivered".
+            await db.execute(
+                update(Message)
+                .where(Message.id == msg.id, Message.status == MessageStatus.send)
+                .values(status=MessageStatus.delivered)
+            )
             await db.commit()
+            await db.refresh(msg)
 
     await ws.send_json({"type": "ack", "message": serialize(msg)})
 
 
 async def handle_seen(user_id: int, data: dict) -> None:
     conv_id = data.get("conv_id")
-    if not isinstance(conv_id, int):
+    if not is_id(conv_id):
         return
     async with SessionLocal() as db:
         conv = await db.get(Conversation, conv_id)

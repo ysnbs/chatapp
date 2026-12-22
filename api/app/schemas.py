@@ -1,18 +1,26 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from api.app.models import MessageStatus
+from app.models import MessageStatus
 
 
 class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=50)
-    password: str = Field(min_length=4, max_length=72)  # limite bcrypt
+    password: str = Field(min_length=4, max_length=72)
+
+    @field_validator("password")
+    @classmethod
+    def password_fits_bcrypt(cls, v: str) -> str:
+        # la limite bcrypt est de 72 OCTETS, pas 72 caractères (UTF-8 multi-octets)
+        if len(v.encode()) > 72:
+            raise ValueError("password must be at most 72 bytes in UTF-8")
+        return v
 
 
 class LoginIn(BaseModel):
-    username: str
-    password: str
+    username: str = Field(max_length=50)
+    password: str = Field(max_length=256)
 
 
 class UserOut(BaseModel):

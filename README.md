@@ -72,6 +72,7 @@ Dans ce cas :
 ```env
 DATABASE_URL=postgresql+asyncpg://chat:chat@192.168.1.50:5432/chat
 REDIS_URL=redis://192.168.1.50:6379/0
+SECRET_KEY=<une_longue_chaine_aleatoire>
 ```
 
 ---
@@ -102,6 +103,7 @@ Dans ce cas :
 ```env
 DATABASE_URL=postgresql+asyncpg://chat:chat@192.168.1.50:5432/chat
 REDIS_URL=redis://192.168.1.60:6379/0
+SECRET_KEY=<une_longue_chaine_aleatoire>
 ```
 
 > `192.168.1.50` et `192.168.1.60` sont uniquement des exemples. Ils doivent être remplacés par les adresses IP réelles des serveurs.
@@ -243,7 +245,14 @@ api/
 └── app/
 ```
 
-Il faut **créer le fichier manuellement**.
+Il faut **créer le fichier manuellement** (ou copier `api/.env.example`).
+
+`SECRET_KEY` est **obligatoire** : elle signe les tokens JWT. Si elle n'est pas
+définie, `docker compose` refuse de démarrer. Générer une valeur :
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
 
 ## Linux
 
@@ -290,6 +299,7 @@ mettre dans `api/.env` :
 ```env
 DATABASE_URL=postgresql+asyncpg://chat:chat@192.168.1.50:5432/chat
 REDIS_URL=redis://192.168.1.50:6379/0
+SECRET_KEY=<une_longue_chaine_aleatoire>
 ```
 
 ---
@@ -308,6 +318,7 @@ mettre :
 ```env
 DATABASE_URL=postgresql+asyncpg://chat:chat@192.168.1.50:5432/chat
 REDIS_URL=redis://192.168.1.60:6379/0
+SECRET_KEY=<une_longue_chaine_aleatoire>
 ```
 
 ---
@@ -330,8 +341,9 @@ services:
       - "8000:8000"
 
     environment:
-      DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL: ${REDIS_URL}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in api/.env}
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL in api/.env}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in api/.env}
 
     volumes:
       - ./app:/code/app
@@ -352,6 +364,7 @@ Par exemple :
 ```env
 DATABASE_URL=postgresql+asyncpg://chat:chat@192.168.1.50:5432/chat
 REDIS_URL=redis://192.168.1.60:6379/0
+SECRET_KEY=<une_longue_chaine_aleatoire>
 ```
 
 est transmis au container comme variables d'environnement.
@@ -549,6 +562,7 @@ Exemple :
 ```env
 DATABASE_URL=postgresql+asyncpg://chat:chat@192.168.1.50:5432/chat
 REDIS_URL=redis://192.168.1.60:6379/0
+SECRET_KEY=<une_longue_chaine_aleatoire>
 ```
 
 ---
@@ -580,6 +594,22 @@ Exemple :
 ```bash
 nc -zv 192.168.1.60 6379
 ```
+
+---
+
+# 🧪 12 bis. Tests end-to-end
+
+Une fois la stack démarrée :
+
+```bash
+pip install pytest httpx websockets
+API_URL=http://localhost:8000 pytest api/tests -v
+```
+
+> ⚠️ Si un PostgreSQL est déjà installé sur la machine hôte (service Windows/Linux
+> sur le port 5432), `host.docker.internal:5432` ou `localhost:5432` pointent vers
+> **ce serveur-là** et non vers le conteneur `chat-postgres`. Arrêter le service local
+> ou changer le port publié (`"5433:5432"`).
 
 ---
 
@@ -636,6 +666,7 @@ Configurer :
 ```env
 DATABASE_URL=postgresql+asyncpg://chat:chat@{{POSTGRES_SERVER_IP}}:5432/chat
 REDIS_URL=redis://{{REDIS_SERVER_IP}}:6379/0
+SECRET_KEY=<une_longue_chaine_aleatoire>
 ```
 
 ### 4. Démarrer FastAPI

@@ -6,3 +6,4 @@ redis>=5.0.1
 pydantic-settings>=2.2
 PyJWT>=2.8
 bcrypt>=4.1
+tzdata>=2024.1

@@ -2,12 +2,13 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.app.database import get_db
-from api.app.models import Conversation, Message, MessageStatus, User
-from api.app.schemas import ConversationCreate, ConversationOut, ConversationSummaryOut, MessageOut
-from api.app.security import get_current_user
+from app.database import get_db
+from app.models import Conversation, Message, MessageStatus, User
+from app.schemas import ConversationCreate, ConversationOut, ConversationSummaryOut, MessageOut
+from app.security import get_current_user
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
@@ -24,19 +25,24 @@ async def get_or_create_conversation(
     if not await db.get(User, body.user_id):
         raise HTTPException(404, "user not found")
 
-    conv = await db.scalar(
-        select(Conversation).where(
-            or_(
-                and_(Conversation.id_sender == me.id, Conversation.id_receiver == body.user_id),
-                and_(Conversation.id_sender == body.user_id, Conversation.id_receiver == me.id),
-            )
+    pair = select(Conversation).where(
+        or_(
+            and_(Conversation.id_sender == me.id, Conversation.id_receiver == body.user_id),
+            and_(Conversation.id_sender == body.user_id, Conversation.id_receiver == me.id),
         )
     )
+    conv = await db.scalar(pair)
     if not conv:
         conv = Conversation(id_sender=me.id, id_receiver=body.user_id)
         db.add(conv)
-        await db.commit()
-        await db.refresh(conv)
+        try:
+            await db.commit()
+        except IntegrityError:
+            # création concurrente : l'index unique uq_conversation_pair a gardé l'autre
+            await db.rollback()
+            conv = await db.scalar(pair)
+        else:
+            await db.refresh(conv)
     return conv
 
 

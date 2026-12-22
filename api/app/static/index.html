@@ -85,8 +85,11 @@ async function api(path, method = 'GET', body) {
     headers: {'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})},
     body: body ? JSON.stringify(body) : undefined
   });
-  const data = await r.json();
-  if (!r.ok) throw new Error(JSON.stringify(data.detail || data));
+  // une erreur 500 / proxy peut renvoyer du texte brut : ne pas planter sur r.json()
+  const text = await r.text();
+  let data;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!r.ok) throw new Error((data && data.detail) ? JSON.stringify(data.detail) : (text || r.status + ' ' + r.statusText));
   return data;
 }
 
@@ -173,7 +176,7 @@ function connect() {
   ws.onmessage = e => {
     const d = JSON.parse(e.data);
     if (d.type === 'message') {
-      if (d.conv_id === convId) { render(d); markSeen();}
+      if (d.conv_id === convId) { render(d); markSeen(); refreshConversations(); }
       else {
         startTitleAlert(nom(d.sender_id));
         refreshConversations();
@@ -226,6 +229,8 @@ function markSeen() {
 function sendMsg() {
   const t = $('text').value.trim();
   if (!t || !convId) return;
+  // pendant une reconnexion, ws.send() lève une exception : on garde le texte saisi
+  if (!ws || ws.readyState !== WebSocket.OPEN) { alert('Connexion en cours, réessaie dans un instant.'); return; }
   ws.send(JSON.stringify({type: 'message', conv_id: convId, content: t}));
   $('text').value = '';
 }

@@ -6,9 +6,9 @@ from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.app.config import settings
-from api.app.database import get_db
-from api.app.models import User
+from app.config import settings
+from app.database import get_db
+from app.models import User
 
 bearer = HTTPBearer()
 
@@ -17,8 +17,16 @@ def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
+BCRYPT_MAX_BYTES = 72
+
+
 def verify_password(password: str, hashed: str) -> bool:
-    return bcrypt.checkpw(password.encode(), hashed.encode())
+    raw = password.encode()
+    # bcrypt >= 5 lève ValueError au-delà de 72 octets : un tel mot de passe
+    # n'a jamais pu être enregistré, donc il est simplement incorrect.
+    if len(raw) > BCRYPT_MAX_BYTES:
+        return False
+    return bcrypt.checkpw(raw, hashed.encode())
 
 
 def create_access_token(user_id: int) -> str:

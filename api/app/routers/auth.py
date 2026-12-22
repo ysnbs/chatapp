@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.app.database import get_db
-from api.app.models import User
-from api.app.schemas import LoginIn, Token, UserCreate, UserOut
-from api.app.security import create_access_token, hash_password, verify_password
+from app.database import get_db
+from app.models import User
+from app.schemas import LoginIn, Token, UserCreate, UserOut
+from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -16,7 +17,12 @@ async def register(body: UserCreate, db: AsyncSession = Depends(get_db)):
         raise HTTPException(409, "username already taken")
     user = User(username=body.username, password=hash_password(body.password))
     db.add(user)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        # inscription concurrente du même username : la contrainte UNIQUE a tranché
+        await db.rollback()
+        raise HTTPException(409, "username already taken")
     await db.refresh(user)
     return user
 
